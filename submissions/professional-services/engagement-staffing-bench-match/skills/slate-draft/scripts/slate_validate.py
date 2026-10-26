@@ -66,7 +66,7 @@ from safety_text import (
 
 CONTRACT = "ps.engagement-staffing-bench-match.v1"
 ENGINE = "engine:slate_validate"
-ENGINE_VERSION = "slate_validate/1.1.14"
+ENGINE_VERSION = "slate_validate/1.1.15"
 SAFE_DISPOSITIONS = {"clear", "resolved", "non_material", "not_applicable"}
 BLOCKING_TYPES = {
     "financial_interest",
@@ -1129,11 +1129,49 @@ _SENSITIVE_DETAIL = re.compile(
     r"family|personal|disability|adoption|caregiver|carer'?s?|garden|unpaid|special|study)\s+leave\b",
     re.I,
 )
-# The shared words fit_score quotes in its own industry note come from free text, so numbers and
-# leave words there are withheld too (matrix 2026-10-24-1127 blocker 3, N11). fit_score sorts the
-# words, so any "leave" counts, not only "<reason> leave".
+# The shared words fit_score quotes in its own industry note come from free text, so they are
+# screened word by word. fit_score sorts the words and folds simple plurals, so any "leave" counts,
+# not only "<reason> leave". Withheld: a number or amount, meaning digits with at most a currency
+# code or amount suffix, or a spelled-out amount (matrix 2026-10-24-1127 blocker 3, N11; matrix
+# 2026-10-26-0832 blocker 3, N11 residual), but not an industry word holding a digit such as "5g"
+# (N13); a holding word ("stake", "units", "divestiture"; N11 residual); a leave word (N11); or every
+# word of the client's or an affiliate's name, folded the same way (N14).
 _SHARED_WORDS = re.compile(r" shares '([^']*)'")
-_UNSAFE_SHARED_WORD = re.compile(r"\d|\bmaternit\w*|\bpaternit\w*|\bleaves?\b", re.I)
+_NUMBER_WORD = re.compile(
+    r"(?:usd|eur|gbp|aud|cad|nzd|sgd|chf|jpy|cny|inr|rs)?\d+(?:k|m|mm|mn|b|bn|t|tn)?"
+    r"|zero|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen"
+    r"|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fourty|fifty|sixty|seventy|eighty|ninety"
+    r"|\w*(?:hundred|thousand|million|billion|trillion|lakh|crore)\w*",
+    re.I,
+)
+_UNSAFE_SHARED_WORD = re.compile(
+    r"maternit\w*|paternit\w*|leaves?|stake|stakeholding|units?|divest\w*|dividends?"
+    r"|(?:share|stock)(?:holding|holder)s?",
+    re.I,
+)
+
+
+def _name_words(clients):
+    """Each client or affiliate entity key as the set of words fit_score would quote for it: stop
+    words dropped, simple plurals folded and, unless nothing else is left, generic words dropped."""
+    names = set()
+    for key in clients:
+        tokens = fit_score._industry_tokens(key)
+        core = [token for token in tokens if token not in fit_score.GENERIC_INDUSTRY_WORDS] or tokens
+        if core:
+            names.add(frozenset(core))
+    return names
+
+
+def _unsafe_shared_words(words, names):
+    """True when the shared words of one pair in fit_score's note hold a number, a holding or leave
+    word, or a whole client or affiliate name (read through the entity normalisation)."""
+    tokens = words.split()
+    if any(_NUMBER_WORD.fullmatch(token) or _UNSAFE_SHARED_WORD.fullmatch(token) for token in tokens):
+        return True
+    readings = [set(fit_score._industry_tokens(reading)) for reading in constraint_check.entity_keys(words)]
+    readings.append(set(tokens))
+    return any(name <= present for name in names for present in readings)
 
 
 def _client_names(validated_payload):
@@ -1172,10 +1210,12 @@ def _conflict_escalation_lines(validated_payload):
     detail shows only the role, action, candidate, conflict category and rule sections, rebuilt from
     the validated slate; one the slate cannot place is shown with category ``unrecognised`` and no
     detail (fail closed). An industry note is shown as stored only when it equals fit_score's
-    re-derived note, names no client or affiliate and shares no number or leave word; any other
-    industry note is withheld. Every other escalation is shown as stored (``_escalation_line``)."""
+    re-derived note, names no client or affiliate (folded as fit_score folds the shared words) and
+    shares no number, holding word or leave word; any other industry note is withheld. Every other
+    escalation is shown as stored (``_escalation_line``)."""
     roles = {id_key(role["role_id"]): role for role in validated_payload["governed_roles"]}
     clients = _client_names(validated_payload)
+    names = _name_words(clients)
 
     def sensitive(text):
         return bool(_SENSITIVE_DETAIL.search(text)) or constraint_check._names_foreign(text, clients)
@@ -1203,9 +1243,10 @@ def _conflict_escalation_lines(validated_payload):
         if industry:
             # Only fit_score's own re-derived note holds nothing but role and candidate IDs and industry
             # words, so only it skips the financial-interest screen (1.1.12 N9). A look-alike is withheld
-            # (N10), and so is an engine note sharing a number or leave word (N11).
+            # (N10), and so is an engine note sharing a number, holding or leave word (N11) or a folded
+            # client or affiliate name (N14).
             if (text in engine_notes and not constraint_check._names_foreign(shown, clients)
-                    and not any(_UNSAFE_SHARED_WORD.search(words) for words in _SHARED_WORDS.findall(shown))):
+                    and not any(_unsafe_shared_words(words, names) for words in _SHARED_WORDS.findall(shown))):
                 lines.append(shown)
             else:
                 role_id = industry.group("role")
