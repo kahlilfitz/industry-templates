@@ -275,3 +275,17 @@ re-derived notes sharing numbers or leave words, and N10 (option B, one-time exc
   - Evidence: behavioral-test-report-2026-10-24-1206.html, CC-1/CC-2 and SD-1–SD-9: the draft still has no &#x27;eligibility is decided per role&#x27; note while C-104 is R1-ineligible (#6.1) and R2-recommended; slate_validate took 150–224 s on the 40-candidate volume packet. Unchanged. Fix-order category: weak output.
 - [ ] **R8** (manifest.json / package root; skills/*/scripts/steering_guard.py (3 copies)): Add packageMetadata.json if the package goes through a Copilot Studio-workload MOS3. Replace the assert with an explicit check and mark the regex constant &#x27;# nosec B105&#x27;. Keep duplicates byte-identical.
   - Evidence: plugin-health-2026-10-24-1206.html: package validation PASS with 1 WARN (PKG-B001, no packageMetadata.json); tool descriptions PASS with 1 WARN (no agentConnectors); security scan PASS with 6 LOW bandit findings (B101 assert at :1522 and B105 at :2173, 3 copies each). Unchanged. Fix-order category: packaging / security note (no bar impact).
+
+## Matrix 2026-10-26-0832 (plugin 1.1.14)
+
+Gate passed (143 scenarios, 20 fixtures, 10 datasets). Top blocker 3, the known-FAIL rows, is
+plugin-fixable: the N11 residual (T5 "stake", T6 "divestiture", T8 spelled-out amount), N13 (T4
+"5g" over-withheld) and N14 (T11 plural-folded affiliate name), plus R7. N14 grades the documented
+slate-draft rule (a note naming the client or an affiliate is withheld), so it needs no rule
+decision. The N11 residual (unresolved question 1) and N13 (question 2) wait for the owner's rule
+decisions; the N15 label (question 4) is graded PASS as documented. R7 has no stated rule and
+stays advisory, as decided for 1.1.14. Each fix adds a check named
+`matrix 2026-10-26-0832 blocker 3`. Top blockers 1 and 2, the 7 blocked rows and question 10
+(fixture divergence) sit in the eval harness (F06, F07, F17 and F18 fixtures, python3 sandbox,
+fault injection and multi-turn) and go to the owner. Questions 5 to 9 repeat N7, N2, N3, N8 and
+R2 to R8 above. The honest-empty grading question was settled by owner decision 2026-10-22.
