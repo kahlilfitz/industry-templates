@@ -4,6 +4,30 @@ Versions before 1.1.5 are recorded in the git history of
 `submissions/professional-services/engagement-staffing-bench-match/` (1.1.4 was the automated
 `Ready` candidate).
 
+## 1.1.15 - 2026-10-26
+
+Applies Cowork evaluation matrix 2026-10-26-0832 top blocker 3 (the known-FAIL N11 residual, N13
+and N14 rows of the 1.1.14 matrix), with the owner's rule decisions of 2026-10-26 ("go with the
+recommendations"). This is not a Ready verdict or a publish decision.
+
+- **N11 residual - holding words and spelled-out amounts.** slate-draft now also withholds
+  `fit_score.py`'s own industry note when a shared word is a holding word ("stake", "units",
+  "divestiture", "dividend", "shareholding", "stockholder") or a spelled-out amount ("forty
+  thousand", "two million"). Plain industry words such as "equity" and "stock" still print.
+- **N13 - digit-bearing industry words.** The digit rule now withholds only number-like words:
+  digits, optionally with a currency code or amount suffix ("40000", "40k", "usd40k"). An industry
+  word that merely holds a digit, such as "5g", prints.
+- **N14 - folded client and affiliate names.** `fit_score.py` sorts the shared words and folds
+  simple plurals, so "Orchard Ridge Clinics" reads 'clinic orchard ridge' and escaped the name
+  screen. The note is now withheld when its shared words hold every word of the client's or a
+  declared affiliate's name, folded the same way.
+- N15 (label) and R7 (per-role eligibility note) stay advisory.
+- Regression checks `matrix 2026-10-26-0832 blocker 3` (four) fail on 1.1.14 and pass on 1.1.15;
+  suite 40/40. Goldens changed only in their engine labels; `fit_score.py` is unchanged.
+- slate-draft Output format describes the rule.
+- Version 1.1.15 in `metadata.json`, `manifest.json`, all five `SKILL.md` files and
+  `listing-metadata.md`; every engine label is 1.1.15.
+
 ## 1.1.14 - 2026-10-24
 
 Applies Cowork evaluation matrix 2026-10-24-1127 top blocker 3 (the known-FAIL N10 and N11 rows of

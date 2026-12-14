@@ -64,7 +64,8 @@ evaluation matrix 2026-10-22-1252 blocker 3 and owner-promoted item F07, applied
 Cowork evaluation matrix 2026-10-23-1540 blocker 3, applied in 1.1.9, and Cowork evaluation matrix
 2026-10-23-1707 blocker 3, applied in 1.1.10, and owner-promoted 1.1.10 advisories N4 and N5, applied in
 1.1.11, and required 1.1.11 N6, applied in 1.1.12, and required 1.1.12 N9 and R3, applied in 1.1.13, and Cowork evaluation matrix 2026-10-24-1127
-blocker 3 (1.1.13 N10 and N11), applied in 1.1.14). Internal QA,
+blocker 3 (1.1.13 N10 and N11), applied in 1.1.14, and Cowork evaluation matrix 2026-10-26-0832
+blocker 3 (1.1.14 N11 residual, N13 and N14), applied in 1.1.15). Internal QA,
 hardening, shared-detector, layout, shared-copy and golden checks were removed by owner decision;
 new checks are added only in response to Cowork findings.
 
@@ -144,6 +145,25 @@ Under the owner's one-time exception, the `1.1.11 N6` legacy-note check now requ
 lines to be withheld (renamed accordingly); its sensitive-detail subtests are unchanged. Every
 other check passes unchanged, including `1.1.12 N9 SD-5` ("equity" and "stock" notes still print);
 36/36 total.
+
+## Matrix 2026-10-26-0832 blocker 3 addressed in 1.1.15
+
+The `matrix-2026-10-26-0832` group adds four checks for top blocker 3, the known-FAIL N11 residual,
+N13 and N14 rows (owner decision 2026-10-26). Each fails on 1.1.14 and passes on 1.1.15:
+
+- `... N11 a re-derived industry note sharing a holding word is withheld`: "equity stake" (T5),
+  "divestiture" (T6) and "fund units" overlaps.
+- `... N11 a re-derived industry note sharing a spelled-out amount is withheld`: "forty thousand"
+  (T8) and "two million".
+- `... N13 an industry word holding a digit prints; a number stays withheld`: a "5g" overlap (T4)
+  prints as stored; "40000" and "usd40k" stay withheld.
+- `... N14 a re-derived industry note sharing a plural-folded client or affiliate name is withheld`:
+  "orchard ridge clinics" and "orchard ridge health holdings" overlaps, which `fit_score.py` quotes
+  as 'clinic orchard ridge' and 'health holding orchard ridge', and T11's declared affiliate
+  "Fabrikam Labs" quoted as 'fabrikam lab'.
+
+Every existing check passes unchanged, including `1.1.12 N9 SD-5` ("equity" and "stock" notes still
+print) and the `1.1.11 N6` exception check; 40/40 total.
 ## Scenarios
 
 - **`scenario-a-happy`**: two open roles and a clean bench and conflicts extract. Ava Morgan is

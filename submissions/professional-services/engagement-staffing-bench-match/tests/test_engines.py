@@ -6,7 +6,8 @@ blocker 3 and owner-promoted F07 applied in 1.1.8, Cowork evaluation matrix 2026
 blocker 3 applied in 1.1.9, Cowork evaluation matrix 2026-10-23-1707 blocker 3 applied in 1.1.10,
 and owner-promoted 1.1.10 advisories N4 and N5 applied in 1.1.11,
 and required 1.1.11 N6 applied in 1.1.12, and required 1.1.12 N9 and R3 applied in 1.1.13, and Cowork evaluation matrix 2026-10-24-1127
-blocker 3 (1.1.13 N10 and N11) applied in 1.1.14);
+blocker 3 (1.1.13 N10 and N11) applied in 1.1.14, and Cowork evaluation matrix 2026-10-26-0832
+blocker 3 (1.1.14 N11 residual, N13 and N14) applied in 1.1.15);
 see tests/README.md.
 
 Run from the submission folder (submissions/professional-services/<slug>/):
@@ -55,6 +56,7 @@ GROUPS = (
     ("evaluation-1.1.11", "Evaluation1111Tests"),
     ("evaluation-1.1.12", "Evaluation1112Tests"),
     ("matrix-2026-10-24-1127", "Matrix202610241127Tests"),
+    ("matrix-2026-10-26-0832", "Matrix202610260832Tests"),
 )
 
 
@@ -1473,6 +1475,73 @@ class Matrix202610241127Tests(_EngineInjectionHarness, unittest.TestCase):
                 self.assertNotIn(detail, draft)
                 self.assertNotIn("- " + lookalike, draft)
                 self.assertIn(self.WITHHELD, draft)
+
+
+class Matrix202610260832Tests(_EngineInjectionHarness, unittest.TestCase):
+    """Cowork evaluation matrix 2026-10-26-0832 top blocker 3 (1.1.14 N11 residual, N13 and N14):
+    fit_score's own industry note is withheld when a shared word is a holding word or a spelled-out
+    amount, or when the shared words spell a client or affiliate name in fit_score's folded form;
+    an industry word that merely holds a digit is shown."""
+
+    _industry_draft = Evaluation1112Tests._industry_draft
+    WITHHELD = Matrix202610241127Tests.WITHHELD
+
+    def _assert_withheld(self, role_industry, bench_industry, shared, affiliates=()):
+        validated, draft = self._industry_draft((role_industry,), (["health operations"], [bench_industry]))
+        line = next(text for text in validated["escalations"]
+                    if text.startswith("PSS-001: no full industry match"))
+        self.assertIn("PSS-001/C-102 shares '%s'" % shared, line)
+        if affiliates:
+            validated["engagement"]["affiliates"] = validated["engagement"]["affiliates"] + list(affiliates)
+            draft = slate_validate.render_draft(validated)
+        self.assertNotIn("shares '%s'" % shared, draft)
+        self.assertNotIn("- " + line, draft)
+        self.assertIn(self.WITHHELD, draft)
+
+    @named("matrix 2026-10-26-0832 blocker 3: N11 a re-derived industry note sharing a holding word is withheld")
+    def test_n11_holding_shared_words_are_withheld(self):
+        for role_industry, bench_industry, shared in (
+            ("equity stake advisory", "equity stake consulting", "equity stake"),
+            ("divestiture advisory", "divestiture services", "divestiture"),
+            ("fund units administration", "fund units consulting", "fund unit"),
+        ):
+            with self.subTest(shared=shared):
+                self._assert_withheld(role_industry, bench_industry, shared)
+
+    @named("matrix 2026-10-26-0832 blocker 3: N11 a re-derived industry note sharing a spelled-out amount is withheld")
+    def test_n11_spelled_out_amounts_are_withheld(self):
+        for role_industry, bench_industry, shared in (
+            ("forty thousand retail", "forty thousand banking", "forty thousand"),
+            ("two million logistics", "two million banking", "million two"),
+        ):
+            with self.subTest(shared=shared):
+                self._assert_withheld(role_industry, bench_industry, shared)
+
+    @named("matrix 2026-10-26-0832 blocker 3: N13 an industry word holding a digit prints; a number stays withheld")
+    def test_n13_digit_industry_words_print(self):
+        validated, draft = self._industry_draft(("5g telecom",), (["health operations"], ["5g networks"]))
+        line = next(text for text in validated["escalations"]
+                    if text.startswith("PSS-001: no full industry match"))
+        self.assertIn("PSS-001/C-102 shares '5g'", line)
+        self.assertIn("- " + line, draft)
+        self.assertNotIn("conflict category unrecognised", draft)
+        for role_industry, bench_industry, shared in (
+            ("40000 retail", "40000 banking", "40000"),
+            ("usd40k retail", "usd40k banking", "usd40k"),
+        ):
+            with self.subTest(shared=shared):
+                self._assert_withheld(role_industry, bench_industry, shared)
+
+    @named("matrix 2026-10-26-0832 blocker 3: N14 a re-derived industry note sharing a plural-folded client or affiliate name is withheld")
+    def test_n14_folded_client_names_are_withheld(self):
+        for role_industry, bench_industry, shared, affiliates in (
+            ("orchard ridge clinics retail", "orchard ridge clinics logistics", "clinic orchard ridge", ()),
+            ("orchard ridge health holdings retail", "orchard ridge health holdings logistics",
+             "health holding orchard ridge", ()),
+            ("fabrikam labs retail", "fabrikam labs logistics", "fabrikam lab", ("Fabrikam Labs",)),
+        ):
+            with self.subTest(shared=shared):
+                self._assert_withheld(role_industry, bench_industry, shared, affiliates)
 
 
 class StreamingResult(unittest.TestResult):
